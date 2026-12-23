@@ -1,0 +1,11 @@
+{
+  "name": "prompt-master-button",
+  "owner": { "name": "ryannjohnstonn" },
+  "plugins": [
+    {
+      "name": "prompt-master",
+      "source": "./",
+      "description": "One click rewrites the rough prompt in your text box into a better one, before you send it"
+    }
+  ]
+}
