@@ -1,6 +1,6 @@
 {
   "name": "prompt-master",
-  "version": "0.1.0",
-  "description": "One click rewrites the rough prompt in your text box into a better one, before you send it",
+  "version": "0.2.0",
+  "description": "Rewrites your rough prompt into a better one: start a message with pm: or use the button above the text box",
   "types": "./types/index.d.ts"
 }

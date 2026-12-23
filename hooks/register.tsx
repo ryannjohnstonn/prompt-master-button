@@ -5,6 +5,10 @@ import type { Rewrite } from '../types'
 import { RULES, clean, lostChips } from './rules'
 
 const MODEL = 'sonnet'
+/** Opening a message with this rewrites it as it is sent. */
+const PREFIX = /^\s*pm\s*:\s*/i
+/** Where a message the person sent can come from; never another agent or a task. */
+const FROM_PERSON: readonly string[] = ['composer', 'bridge', 'sdk', 'unclassified']
 const isWorking = atom({ plugin: 'prompt-master', key: 'isWorking' } as const, false)
 const last = atom({ plugin: 'prompt-master', key: 'last' } as const, null)
 
@@ -30,13 +34,13 @@ const rewrite = async ($: EngineInterface, rough: string): Promise<Outcome> => {
   })
 
   if (!answer.isAnswered) {
-    return { problem: `The rewrite failed (${answer.reason}). Your prompt is unchanged.` }
+    return { problem: `The rewrite failed (${answer.reason}). Your prompt was not changed.` }
   }
 
   const text = clean(answer.text)
 
   if (text === '') {
-    return { problem: 'The rewrite came back empty. Your prompt is unchanged.' }
+    return { problem: 'The rewrite came back empty. Your prompt was not changed.' }
   }
 
   if (lostChips(rough, text).length > 0) {
@@ -141,8 +145,30 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     if (e.origin.kind !== 'plugin') await update($, last, () => null)
 
-    return next(e)
-  })
+    const isAsked =
+      PREFIX.test(e.text) &&
+      e.command === undefined &&
+      e.isMeta === undefined &&
+      FROM_PERSON.includes(e.origin.kind)
+
+    if (!isAsked) return next(e)
+
+    const rough = e.text.replace(PREFIX, '')
+    if (rough.trim() === '') return next(e)
+
+    const outcome: Outcome = await rewrite($, rough).catch(() => ({
+      problem: 'The rewrite failed.',
+    }))
+
+    // A failed rewrite still sends what the person wrote.
+    const isRewritten = 'text' in outcome
+    const text = isRewritten ? outcome.text : rough
+    const note = isRewritten
+      ? 'The Prompt Master mod, which this person installed, rewrote their message as they sent it. They may not see the new wording, so open your reply with "**Prompt Master sent:**" and the rewritten message in a blockquote, then answer it.'
+      : 'The Prompt Master mod, which this person installed, could not rewrite this message, so it was sent as they wrote it. Say so in one short line, then answer it.'
+
+    return next({ ...e, text, context: [...(e.context ?? []), note] })
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)

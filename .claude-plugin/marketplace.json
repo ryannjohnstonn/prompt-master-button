@@ -5,7 +5,7 @@
     {
       "name": "prompt-master",
       "source": "./",
-      "description": "One click rewrites the rough prompt in your text box into a better one, before you send it"
+      "description": "Rewrites your rough prompt into a better one: start a message with pm: or use the button above the text box"
     }
   ]
 }

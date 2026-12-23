@@ -99,3 +99,40 @@ test('a rewrite that loses an attachment is refused', async ($, on) => {
   expect(seen.box).toBe('copy [Image #1]')
   await ui.unmount()
 })
+
+const send = { wait: false, origin: { kind: 'sdk' } } as const
+
+/** Stands for the engine taking the prompt, and records what entered. */
+const inbox = (on: On) => {
+  const sent: { text: string; context: readonly string[] }[] = []
+  on('prompt.submit', (_, e) => {
+    sent.push({ text: e.text, context: e.context ?? [] })
+    return { text: e.text }
+  })
+  return sent
+}
+
+test('a message opening with pm: is rewritten as it is sent', async ($, on) => {
+  const seen = app(on, '', 'Fix the bug on my site.')
+  const sent = inbox(on)
+  await $.prompt.submit({ ...send, text: 'Pm: fix site' })
+  expect(seen.asked[0]).toContain('<rough_prompt>\nfix site\n</rough_prompt>')
+  expect(sent[0]?.text).toBe('Fix the bug on my site.')
+  expect(sent[0]?.context[0]).toContain('Prompt Master sent:')
+})
+
+test('any other message goes out untouched', async ($, on) => {
+  const seen = app(on, '', 'x')
+  const sent = inbox(on)
+  await $.prompt.submit({ ...send, text: 'meet at 3 pm: ok?' })
+  expect(sent[0]).toEqual({ text: 'meet at 3 pm: ok?', context: [] })
+  expect(seen.asked.length).toBe(0)
+})
+
+test('a failed rewrite still sends the original, without pm:', async ($, on) => {
+  app(on, '', null)
+  const sent = inbox(on)
+  await $.prompt.submit({ ...send, text: 'pm: fix site' })
+  expect(sent[0]?.text).toBe('fix site')
+  expect(sent[0]?.context[0]).toContain('could not rewrite')
+})
